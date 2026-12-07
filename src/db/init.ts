@@ -15,6 +15,10 @@ const config: EnvConfig = {
   OPENAI_EMBEDDING_MODEL: process.env.OPENAI_EMBEDDING_MODEL || 'text-embedding-3-small',
   VECTOR_SIMILARITY_THRESHOLD: parseFloat(process.env.VECTOR_SIMILARITY_THRESHOLD || '0.7'),
   VECTOR_MAX_RESULTS: parseInt(process.env.VECTOR_MAX_RESULTS || '5', 10),
+  ASTERISK_ARI_URL: process.env.ASTERISK_ARI_URL,
+  ASTERISK_ARI_USER: process.env.ASTERISK_ARI_USER,
+  ASTERISK_ARI_PASS: process.env.ASTERISK_ARI_PASS,
+  ASTERISK_ARI_TIMEOUT_MS: parseInt(process.env.ASTERISK_ARI_TIMEOUT_MS || '10000', 10),
 };
 
 // Helper per sostituire placeholder

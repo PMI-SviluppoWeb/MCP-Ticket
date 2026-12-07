@@ -73,6 +73,11 @@ export const RicercaDocumentazioneLiveInputSchema = z.object({
   query: z.string().min(1, 'Query non può essere vuota').max(1000, 'Query troppo lunga'),
 });
 
+export const RichiediInterventoUmanoInputSchema = z.object({
+  motivo: z.string().trim().max(500, 'Motivo troppo lungo').optional(),
+  telefono_cliente: z.string().trim().max(50, 'Telefono troppo lungo').optional(),
+});
+
 // ============================================
 // Tool Output Types
 // ============================================
@@ -134,6 +139,12 @@ export interface RicercaDocumentazioneLiveOutput {
     url?: string;
     testo_estratto: string;
   }>;
+}
+
+export interface RichiediInterventoUmanoOutput {
+  messaggio: string;
+  motivo?: string;
+  telefono_cliente?: string;
 }
 
 // ============================================
@@ -209,6 +220,18 @@ export const MCP_TOOLS = {
       required: ['query'],
     },
   },
+  richiedi_intervento_umano: {
+    name: 'richiedi_intervento_umano',
+    description: 'Invia un comando immediato al centralino telefonico aziendale tramite ARI per far squillare la coda degli operatori umani (Coda 100) quando il cliente richiede di parlare con un operatore.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        motivo: { type: 'string', description: 'Il motivo per cui il cliente richiede l\'operatore' },
+        telefono_cliente: { type: 'string', description: 'Il numero di telefono del cliente che sta chiamando (se disponibile)' },
+      },
+      required: [],
+    },
+  },
 } as const;
 
 // ============================================
@@ -278,6 +301,10 @@ export interface EnvConfig {
   OPENAI_EMBEDDING_MODEL: string;
   VECTOR_SIMILARITY_THRESHOLD: number;
   VECTOR_MAX_RESULTS: number;
+  ASTERISK_ARI_URL?: string;
+  ASTERISK_ARI_USER?: string;
+  ASTERISK_ARI_PASS?: string;
+  ASTERISK_ARI_TIMEOUT_MS: number;
 }
 
 // ============================================

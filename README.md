@@ -19,6 +19,7 @@ Model Context Protocol (MCP) Server per la gestione ticket di assistenza tecnica
 | `crea_ticket_assistenza` | Crea nuovo ticket con priorità ALTA/MEDIA/BASSA, email e telefono del cliente |
 | `verifica_stato_ticket` | Controlla stato e soluzione ticket esistente |
 | `identifica_cliente_da_telefono` | Riconosce cliente da numero telefonico |
+| `richiedi_intervento_umano` | Fa squillare la coda operatori (Coda 100) via Asterisk ARI |
 
 ## 🛠 Installazione
 
@@ -67,6 +68,12 @@ OPENAI_EMBEDDING_MODEL=text-embedding-3-small
 # Vector Search
 VECTOR_SIMILARITY_THRESHOLD=0.7
 VECTOR_MAX_RESULTS=5
+
+# Asterisk ARI (centralino Nethesis) - tool richiedi_intervento_umano
+ASTERISK_ARI_URL=http://192.168.1.100:8088/ari
+ASTERISK_ARI_USER=your_ari_username
+ASTERISK_ARI_PASS=your_ari_password
+ASTERISK_ARI_TIMEOUT_MS=10000
 ```
 
 ## 🗄 Schema Database

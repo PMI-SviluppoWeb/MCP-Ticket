@@ -21,6 +21,15 @@ import { getClient, closeClient, healthCheck } from './db/pool';
 import { createErrorHandler } from './auth/middleware';
 import { TOOL_HANDLERS, ToolName, executeTool } from './tools';
 
+// URL ARI: usa ASTERISK_ARI_URL se presente, altrimenti ricostruisce l'URL
+// dalle variabili storiche IP_ARI / PORT_IP_ARI.
+const legacyAriHost = (process.env.IP_ARI || '').trim();
+const legacyAriUrl = legacyAriHost
+  ? /^https?:\/\//i.test(legacyAriHost)
+    ? legacyAriHost
+    : `http://${legacyAriHost}:${process.env.PORT_IP_ARI || '8088'}/ari`
+  : undefined;
+
 // Configurazione ambiente
 const config: EnvConfig = {
   PORT: parseInt(process.env.PORT || '3000', 10),
@@ -34,6 +43,10 @@ const config: EnvConfig = {
   OPENAI_EMBEDDING_MODEL: process.env.OPENAI_EMBEDDING_MODEL || 'text-embedding-3-small',
   VECTOR_SIMILARITY_THRESHOLD: parseFloat(process.env.VECTOR_SIMILARITY_THRESHOLD || '0.7'),
   VECTOR_MAX_RESULTS: parseInt(process.env.VECTOR_MAX_RESULTS || '5', 10),
+  ASTERISK_ARI_URL: process.env.ASTERISK_ARI_URL || legacyAriUrl,
+  ASTERISK_ARI_USER: process.env.ASTERISK_ARI_USER || process.env.USER_ARI,
+  ASTERISK_ARI_PASS: process.env.ASTERISK_ARI_PASS || process.env.USER_ARI_PASSWORD,
+  ASTERISK_ARI_TIMEOUT_MS: parseInt(process.env.ASTERISK_ARI_TIMEOUT_MS || '10000', 10),
 };
 
 // Inizializza Express
@@ -339,6 +352,7 @@ async function startServer() {
 ║  • crea_ticket_assistenza                                    ║
 ║  • verifica_stato_ticket                                     ║
 ║  • identifica_cliente_da_telefono                            ║
+║  • richiedi_intervento_umano                                 ║
 ╠═══════════════════════════════════════════════════════════════╣
 ║  Autenticazione: DISABILITATA (nessuna auth richiesta)          ║
 ║  Database: ${config.DATABASE_URL?.startsWith('libsql') ? 'Turso/libSQL' : 'PostgreSQL'}      ║

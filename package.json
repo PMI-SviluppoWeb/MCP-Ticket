@@ -10,7 +10,8 @@
     "dev": "ts-node src/server.ts",
     "watch": "tsc -w",
     "lint": "eslint src --ext .ts",
-    "db:init": "ts-node src/db/init.ts"
+    "db:init": "ts-node src/db/init.ts",
+    "ari:test": "ts-node src/scripts/testAri.ts"
   },
   "keywords": [
     "mcp",
