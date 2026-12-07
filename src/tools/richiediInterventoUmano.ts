@@ -7,7 +7,18 @@ import {
   RichiediInterventoUmanoInputSchema,
 } from '../types';
 
-const CODA_OPERATORI = '100';
+// Mappa reparto -> destinazione sul centralino.
+// Le code si raggiungono via dialplan interno (canale Local), mentre
+// l'interno diretto si chiama come endpoint PJSIP.
+const REPARTI = {
+  assistenza: { tipo: 'coda', numero: '102' },
+  amministrazione: { tipo: 'coda', numero: '101' },
+  commerciale: { tipo: 'interno', numero: '201' },
+} as const;
+
+type Reparto = keyof typeof REPARTI;
+
+const REPARTO_DEFAULT: Reparto = 'assistenza';
 
 const MESSAGGIO_ERRORE =
   'Impossibile contattare il centralino per il trasferimento, avvisa il cliente che verrà richiamato a breve';
@@ -16,12 +27,21 @@ function normalizzaBaseUrl(url: string): string {
   return url.trim().replace(/\/+$/, '');
 }
 
+// Caller ID mostrato agli operatori: se il numero del cliente è valido
+// viene presentato come "Cliente", così sanno chi richiamare.
+function callerIdDaTelefono(telefono?: string): string | undefined {
+  if (!telefono) return undefined;
+  const cifre = telefono.replace(/\D/g, '');
+  if (cifre.length < 6 || cifre.length > 15) return undefined;
+  return `"Cliente" <${cifre}>`;
+}
+
 export async function richiediInterventoUmano(
   input: unknown,
   config: EnvConfig,
   ctx?: ToolContext
 ): Promise<RichiediInterventoUmanoOutput> {
-  // Validazione input: entrambi i parametri sono opzionali
+  // Validazione input: tutti i parametri sono opzionali
   const parseResult = RichiediInterventoUmanoInputSchema.safeParse(input ?? {});
   if (!parseResult.success) {
     throw new ValidationError(
@@ -30,6 +50,7 @@ export async function richiediInterventoUmano(
     );
   }
 
+  const reparto: Reparto = parseResult.data.reparto ?? REPARTO_DEFAULT;
   const motivo = parseResult.data.motivo || undefined;
   // Se il tool non riceve il numero, si usa quello del chiamante arrivato
   // da Retell nella query string della sessione MCP.
@@ -48,22 +69,34 @@ export async function richiediInterventoUmano(
   }
 
   // ARI (POST /ari/channels) legge i parametri dalla query string.
-  // Su questo centralino (FreePBX/Nethesis) la coda non è un endpoint SIP:
-  // si chiama il numero della coda nel dialplan interno tramite canale Local,
-  // che a sua volta entra in Queue(100). Con PJSIP/100 la creazione del
-  // canale falliva con "Allocation failed".
-  const params = new URLSearchParams({
-    endpoint: `Local/${CODA_OPERATORI}@from-internal/n`,
-    extension: CODA_OPERATORI,
-    context: 'from-internal',
-    priority: '1',
-  });
+  const destinazione = REPARTI[reparto];
+  const params = new URLSearchParams();
+
+  if (destinazione.tipo === 'coda') {
+    // Su FreePBX/Nethesis la coda non è un endpoint SIP: si chiama il numero
+    // della coda nel dialplan interno tramite canale Local, che entra in Queue.
+    params.set('endpoint', `Local/${destinazione.numero}@from-internal/n`);
+    params.set('extension', destinazione.numero);
+    params.set('context', 'from-internal');
+    params.set('priority', '1');
+  } else {
+    // Interno diretto: si chiama l'endpoint PJSIP. La gamba ARI viene passata
+    // a un'app Stasis solo dopo la risposta e serve unicamente a far squillare.
+    params.set('endpoint', `PJSIP/${destinazione.numero}`);
+    params.set('app', 'mcp-intervento-umano');
+    params.set('appArgs', motivo ?? '');
+    params.set('timeout', '30');
+  }
+
+  const callerId = callerIdDaTelefono(telefonoCliente);
+  if (callerId) params.set('callerId', callerId);
 
   const url = `${baseUrl}/channels?${params.toString()}`;
   const basicAuth = `Basic ${Buffer.from(`${user}:${pass}`).toString('base64')}`;
 
   console.log(
-    `[richiediInterventoUmano] POST ARI coda ${CODA_OPERATORI} ` +
+    `[richiediInterventoUmano] POST ARI reparto=${reparto} ` +
+      `${destinazione.tipo}=${destinazione.numero} ` +
       `[motivo=${motivo ?? 'n/d'} telefono=${telefonoCliente ?? 'n/d'}]`
   );
 
@@ -90,7 +123,8 @@ export async function richiediInterventoUmano(
     }
 
     const result: RichiediInterventoUmanoOutput = {
-      messaggio: 'Segnale di chiamata inviato correttamente alla coda operatori',
+      messaggio: `Segnale di chiamata inviato correttamente al reparto ${reparto}`,
+      reparto,
     };
     if (motivo) result.motivo = motivo;
     if (telefonoCliente) result.telefono_cliente = telefonoCliente;

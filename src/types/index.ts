@@ -74,6 +74,11 @@ export const RicercaDocumentazioneLiveInputSchema = z.object({
 });
 
 export const RichiediInterventoUmanoInputSchema = z.object({
+  reparto: z
+    .enum(['assistenza', 'amministrazione', 'commerciale'], {
+      errorMap: () => ({ message: 'Reparto deve essere assistenza, amministrazione o commerciale' }),
+    })
+    .optional(),
   motivo: z.string().trim().max(500, 'Motivo troppo lungo').optional(),
   telefono_cliente: z.string().trim().max(50, 'Telefono troppo lungo').optional(),
 });
@@ -143,6 +148,7 @@ export interface RicercaDocumentazioneLiveOutput {
 
 export interface RichiediInterventoUmanoOutput {
   messaggio: string;
+  reparto: string;
   motivo?: string;
   telefono_cliente?: string;
 }
@@ -222,10 +228,15 @@ export const MCP_TOOLS = {
   },
   richiedi_intervento_umano: {
     name: 'richiedi_intervento_umano',
-    description: 'Invia un comando immediato al centralino telefonico aziendale tramite ARI per far squillare la coda degli operatori umani (Coda 100) quando il cliente richiede di parlare con un operatore.',
+    description: 'Invia un comando immediato al centralino telefonico aziendale tramite ARI per far squillare il reparto umano richiesto dal cliente: assistenza (coda 102), amministrazione (coda 101) o commerciale (interno 201).',
     inputSchema: {
       type: 'object',
       properties: {
+        reparto: {
+          type: 'string',
+          enum: ['assistenza', 'amministrazione', 'commerciale'],
+          description: 'Reparto da contattare in base alla richiesta del cliente. Se non specificato usa assistenza.',
+        },
         motivo: { type: 'string', description: 'Il motivo per cui il cliente richiede l\'operatore' },
         telefono_cliente: { type: 'string', description: 'Il numero di telefono del cliente che sta chiamando (se disponibile)' },
       },

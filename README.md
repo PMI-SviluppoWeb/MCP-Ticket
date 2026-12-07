@@ -19,7 +19,7 @@ Model Context Protocol (MCP) Server per la gestione ticket di assistenza tecnica
 | `crea_ticket_assistenza` | Crea nuovo ticket con priorità ALTA/MEDIA/BASSA, email e telefono del cliente |
 | `verifica_stato_ticket` | Controlla stato e soluzione ticket esistente |
 | `identifica_cliente_da_telefono` | Riconosce cliente da numero telefonico |
-| `richiedi_intervento_umano` | Fa squillare la coda operatori (Coda 100) via Asterisk ARI |
+| `richiedi_intervento_umano` | Fa squillare il reparto richiesto via Asterisk ARI: assistenza (102), amministrazione (101), commerciale (interno 201) |
 
 ## 🛠 Installazione
 
