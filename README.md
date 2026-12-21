@@ -122,10 +122,19 @@ ON knowledge_base USING hnsw (embedding vector_cosine_ops);
 
 Configura Retell AI per chiamare il tuo MCP server:
 
+> [!important] Numero chiamante nella URL MCP
+> La URL del server MCP in Retell deve includere la query string con il numero
+> del chiamante e l'id chiamata: `?caller={{user_number}}&call={{call_id}}`.
+> Il server accetta anche gli alias `user_number` e `user_phone_number`, ma il
+> valore deve essere una variabile Retell risolta (mai un placeholder letterale
+> come `{{user_phone_number}}`). Nei log del server deve comparire
+> `[MCP] Numero chiamante ricevuto: +39...`; se non compare, il numero non sta
+> arrivando e il ticket non avra' `telefono_chiamante`.
+
 ```json
 {
   "mcp_servers": [{
-    "url": "https://your-domain.com/sse",
+    "url": "https://your-domain.com/sse?caller={{user_number}}&call={{call_id}}",
     "headers": {
       "Authorization": "Bearer YOUR_MCP_BEARER_TOKEN"
     }
@@ -163,10 +172,12 @@ L'endpoint messaggi: `https://your-domain.com/messages?sessionId=<session_id>`
 }
 ```
 
-`telefono` nel ticket è SEMPRE il numero da cui il cliente ha chiamato:
+`telefono_chiamante` nel ticket è il numero da cui il cliente ha chiamato:
 Retell lo passa al server nella query string della connessione MCP
 (`caller={{user_number}}`), quindi viene salvato anche se l'LLM non lo compila
-o se il cliente detta un recapito diverso. `email` è opzionale: va compilata
+o se il cliente detta un recapito diverso. `telefono` resta il recapito
+telefonico del cliente (se il cliente non ne fornisce uno, si usa il chiamante);
+`canale` viene impostato a `telefono`. `email` è opzionale: va compilata
 quando il cliente la comunica, altrimenti il server la estrae dal testo di
 `contatto` (destinato al solo nome del referente).
 

@@ -181,7 +181,19 @@ const transports: Map<string, SSEServerTransport> = new Map();
 function parseCallerQuery(query: Request['query']): ToolContext {
   const context: ToolContext = {};
 
-  const raw = typeof query.caller === 'string' ? query.caller.trim() : '';
+  // Retell puo' passare il numero con nomi diversi a seconda della
+  // configurazione dell'agente: si accettano gli alias noti. Un placeholder
+  // non risolto (es. "{{user_phone_number}}") non contiene cifre e viene
+  // scartato, cosi' non finisce un recapito finto nel ticket.
+  const candidati = ['caller', 'user_number', 'user_phone_number'];
+  let raw = '';
+  for (const chiave of candidati) {
+    const valore = query[chiave];
+    if (typeof valore === 'string' && valore.trim()) {
+      raw = valore.trim();
+      break;
+    }
+  }
   if (raw) {
     const normalizzato = raw.replace(/[^\d+]/g, '');
     const cifre = normalizzato.replace(/\D/g, '');

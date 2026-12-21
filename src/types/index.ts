@@ -11,12 +11,14 @@ export interface Ticket {
   cliente: string;
   contatto: string;
   telefono: string | null;
+  telefono_chiamante?: string | null;
   email: string | null;
   modulo_software: string;
   sommario_problema: string;
   descrizione_dettagliata: string;
   priorita: TicketPriority;
   stato: TicketStatus;
+  canale?: string;
   note: string | null;
   operatore: string | null;
   data_creazione: string; // formato app: 'DD/MM/YYYY, HH:MM'

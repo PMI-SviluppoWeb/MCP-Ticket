@@ -61,28 +61,24 @@ export async function creaTicketAssistenza(
   let email = emailEsplicita ? estraiEmail(emailEsplicita) : null;
   if (!email) email = estraiEmail(contatto) ?? estraiEmail(descrizione_dettagliata);
 
-  // REGOLA: il recapito telefonico del ticket e' sempre il numero da cui il
-  // cliente ha chiamato, passato da Retell nella query string
-  // (?caller={{user_number}}). Solo se quel numero non arriva si ricade sui
-  // numeri presenti nei campi del tool o nel testo libero.
-  let telefono: string | null = null;
-
+  // REGOLA: il numero del chiamante arriva da Retell nella query string
+  // (?caller={{user_number}}): va nel campo dedicato `telefono_chiamante`,
+  // distinto dal recapito telefonico del cliente (`telefono`).
+  let telefonoChiamante: string | null = null;
   if (ctx?.callerNumber) {
     const chiamante = normalizzaTelefono(ctx.callerNumber);
-    if (chiamante.replace(/\D/g, '').length >= 6) telefono = chiamante;
+    if (chiamante.replace(/\D/g, '').length >= 6) telefonoChiamante = chiamante;
   }
 
-  if (!telefono) {
-    const telefonoEsplicito = (telefonoInput ?? '').trim();
-
-    telefono = telefonoEsplicito ? estraiTelefono(telefonoEsplicito) : null;
-    if (!telefono) telefono = estraiTelefono(contatto);
-    if (telefono) telefono = normalizzaTelefono(telefono);
-
-    // Il numero puo' non avere cifre utili dopo la normalizzazione: in tal
-    // caso viene scartato invece di restituire un relitto inutilizzabile.
-    if (telefono && telefono.replace(/\D/g, '').length < 6) telefono = null;
-  }
+  let telefono: string | null = null;
+  const telefonoEsplicito = (telefonoInput ?? '').trim();
+  telefono = telefonoEsplicito ? estraiTelefono(telefonoEsplicito) : null;
+  if (!telefono) telefono = estraiTelefono(contatto);
+  if (telefono) telefono = normalizzaTelefono(telefono);
+  if (telefono && telefono.replace(/\D/g, '').length < 6) telefono = null;
+  // Se il cliente non detta/fornisce un recapito, si conserva il chiamante
+  // anche come telefono di contatto per non perdere il numero.
+  if (!telefono) telefono = telefonoChiamante;
 
   const contattoPulito = pulisciContatto(contatto);
 
@@ -103,9 +99,9 @@ export async function creaTicketAssistenza(
     const pad = (n: number) => String(n).padStart(2, '0');
     const dataStr = `${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()}, ${pad(now.getHours())}:${pad(now.getMinutes())}`;
 
-    const sql = `INSERT INTO tickets (id, numero, cliente, contatto, telefono, email, modulo_software, sommario_problema, descrizione_dettagliata, priorita, stato, data_creazione, data_aggiornamento)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'NUOVO', ?, ?)`;
-    const args = [ticketId, numero, cliente, contattoPulito, telefono, email, modulo_software, sommario_problema, descrizione_dettagliata, priorita, dataStr, dataStr];
+    const sql = `INSERT INTO tickets (id, numero, cliente, contatto, telefono, telefono_chiamante, email, modulo_software, sommario_problema, descrizione_dettagliata, priorita, stato, canale, data_creazione, data_aggiornamento)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'NUOVO', 'telefono', ?, ?)`;
+    const args = [ticketId, numero, cliente, contattoPulito, telefono, telefonoChiamante, email, modulo_software, sommario_problema, descrizione_dettagliata, priorita, dataStr, dataStr];
 
     try {
       await query(sql, args, config);
@@ -114,7 +110,7 @@ export async function creaTicketAssistenza(
       // stesso placeholder della dashboard invece di fallire la creazione.
       const messaggio = String((error as { message?: string })?.message ?? error);
       if (!/NOT NULL/i.test(messaggio)) throw error;
-      args[5] = 'sconosciuto@placeholder.it';
+      args[6] = 'sconosciuto@placeholder.it';
       await query(sql, args, config);
     }
 
