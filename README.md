@@ -145,6 +145,24 @@ Configura Retell AI per chiamare il tuo MCP server:
 L'endpoint SSE è: `https://your-domain.com/sse`
 L'endpoint messaggi: `https://your-domain.com/messages?sessionId=<session_id>`
 
+### Webhook post-chiamata (`call_ended`)
+
+Configura il post-call webhook di Retell su:
+
+```
+POST https://your-domain.com/webhook/retell
+```
+
+(alias: `/retell/webhook`)
+
+Quando arriva l'evento `call_ended` con descrizione/sommario vuoto (chiamata
+chiusa subito o cliente senza informazioni), il server registra comunque un
+ticket di assistenza con il solo numero del chiamante e tutti gli altri campi
+valorizzati a `Generico`. Se durante la chiamata il tool MCP ha già creato un
+ticket per lo stesso numero negli ultimi 10 minuti, il webhook non duplica.
+Imposta `RETELL_WEBHOOK_SECRET` per proteggere l'endpoint (header
+`x-retell-webhook-secret` oppure query `?secret=...`).
+
 ## 📝 Esempi Uso Tools
 
 ### ricerca_knowledge_base

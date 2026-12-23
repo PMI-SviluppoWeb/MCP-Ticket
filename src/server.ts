@@ -20,6 +20,7 @@ import { EnvConfig, MCP_TOOLS, MCPError, ToolContext } from './types';
 import { getClient, closeClient, healthCheck } from './db/pool';
 import { createErrorHandler } from './auth/middleware';
 import { TOOL_HANDLERS, ToolName, executeTool } from './tools';
+import { retellWebhookHandler } from './webhooks/retell';
 
 // URL ARI: usa ASTERISK_ARI_URL se presente, altrimenti ricostruisce l'URL
 // dalle variabili storiche IP_ARI / PORT_IP_ARI.
@@ -52,7 +53,8 @@ const config: EnvConfig = {
 // Inizializza Express
 const app = express();
 app.use(cors());
-app.use(express.json());
+// I payload webhook Retell includono transcript e analisi: alza il limite body.
+app.use(express.json({ limit: '5mb' }));
 
 // Middleware autenticazione - DISABILITATO per troubleshooting
 // const authMiddleware = createAuthMiddleware(config);
@@ -333,6 +335,30 @@ async function handleMcpRequest(req: Request, res: Response) {
 app.post('/mcp', handleMcpRequest);
 app.get('/mcp', handleMcpRequest);
 app.delete('/mcp', handleMcpRequest);
+
+// ============================================
+// Webhook post-chiamata Retell
+// POST /webhook/retell (alias /retell/webhook)
+// Riceve gli eventi call_ended: se la descrizione/sommario e' vuoto crea
+// comunque un ticket generico con il numero del chiamante.
+// Se RETELL_WEBHOOK_SECRET e' impostato, richiede header
+// x-retell-webhook-secret oppure query ?secret=...
+// ============================================
+async function handleRetellWebhook(req: Request, res: Response) {
+  const secret = (process.env.RETELL_WEBHOOK_SECRET || '').trim();
+  if (secret) {
+    const header = (req.header('x-retell-webhook-secret') || '').trim();
+    const querySecret = typeof req.query.secret === 'string' ? req.query.secret.trim() : '';
+    if (header !== secret && querySecret !== secret) {
+      res.status(401).json({ ok: false, errore: 'Non autorizzato' });
+      return;
+    }
+  }
+  await retellWebhookHandler(req, res, config);
+}
+
+app.post('/webhook/retell', handleRetellWebhook);
+app.post('/retell/webhook', handleRetellWebhook);
 
 // Avvio server
 async function startServer() {

@@ -16,10 +16,38 @@ function estraiTelefono(testo: string): string | null {
 
 // Solo cifre, con '+' iniziale preservato: cosi' il numero resta cercabile
 // nell'anagrafica e nella dashboard.
-function normalizzaTelefono(valore: string): string {
+export function normalizzaTelefono(valore: string): string {
   const pulito = valore.replace(/[^\d+]/g, "");
   const corpo = pulito.replace(/\+/g, "");
   return pulito.startsWith("+") ? `+${corpo}` : corpo;
+}
+
+const PRIORITA_VALIDE = ['ALTA', 'MEDIA', 'BASSA'] as const;
+
+function testoOGenerico(valore: unknown): string {
+  return typeof valore === 'string' && valore.trim() ? valore.trim() : 'Generico';
+}
+
+// Retell a fine chiamata puo' invocare il tool con campi vuoti (cliente ha
+// riagganciato subito o non ha detto nulla): il ticket va creato comunque con
+// i dati generici invece di far fallire la validazione e perdere la chiamata.
+function applicaDefaultGenerici(input: unknown): unknown {
+  if (typeof input !== 'object' || input === null || Array.isArray(input)) return input;
+  const src = input as Record<string, unknown>;
+  const prioritaGrezza = typeof src.priorita === 'string' ? src.priorita.trim().toUpperCase() : '';
+  const priorita = (PRIORITA_VALIDE as readonly string[]).includes(prioritaGrezza)
+    ? prioritaGrezza
+    : 'BASSA';
+
+  return {
+    ...src,
+    cliente: testoOGenerico(src.cliente),
+    contatto: testoOGenerico(src.contatto),
+    modulo_software: testoOGenerico(src.modulo_software),
+    sommario_problema: testoOGenerico(src.sommario_problema),
+    descrizione_dettagliata: testoOGenerico(src.descrizione_dettagliata),
+    priorita,
+  };
 }
 
 // Toglie email/numero dal testo libero del contatto: resta il nome del referente.
@@ -42,7 +70,7 @@ export async function creaTicketAssistenza(
   ctx?: ToolContext
 ): Promise<CreaTicketAssistenzaOutput> {
   // Validazione input
-  const parseResult = CreaTicketAssistenzaInputSchema.safeParse(input);
+  const parseResult = CreaTicketAssistenzaInputSchema.safeParse(applicaDefaultGenerici(input));
   if (!parseResult.success) {
     throw new ValidationError('Parametri non validi per creazione ticket', parseResult.error.issues);
   }
