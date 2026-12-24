@@ -113,18 +113,35 @@ function estraiTelefono(payload: Dict, call: Dict): string | null {
   return null;
 }
 
+// Offset di Europe/Rome nell'istante dato, in ms (cambia con l'ora legale).
+function offsetRomaMs(data: Date): number {
+  const nome =
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: 'Europe/Rome',
+      timeZoneName: 'longOffset',
+    })
+      .formatToParts(data)
+      .find((p) => p.type === 'timeZoneName')?.value ?? 'GMT';
+  const m = /GMT([+-])(\d{1,2})(?::(\d{2}))?/.exec(nome);
+  return m
+    ? (m[1] === '-' ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3] ?? '0')) * 60_000
+    : 0;
+}
+
+// Le date storiche 'DD/MM/YYYY, HH:MM' sono ora di parete di Roma, non del
+// processo (UTC): convertile nell'istante UTC corretto per il confronto.
+function romaWallMs(aaaa: number, mm: number, gg: number, hh: number, min: number): number {
+  const fintoUtc = Date.UTC(aaaa, mm - 1, gg, hh, min);
+  const primo = fintoUtc - offsetRomaMs(new Date(fintoUtc));
+  return fintoUtc - offsetRomaMs(new Date(primo));
+}
+
 function parseDataCreazione(valore: unknown): number | null {
   if (typeof valore !== 'string') return null;
   const m = valore.trim().match(/^(\d{2})\/(\d{2})\/(\d{4}),\s*(\d{2}):(\d{2})$/);
   if (m) {
     const [, gg, mm, aaaa, hh, min] = m;
-    return new Date(
-      Number(aaaa),
-      Number(mm) - 1,
-      Number(gg),
-      Number(hh),
-      Number(min)
-    ).getTime();
+    return romaWallMs(Number(aaaa), Number(mm), Number(gg), Number(hh), Number(min));
   }
   const parsed = Date.parse(valore);
   return Number.isNaN(parsed) ? null : parsed;

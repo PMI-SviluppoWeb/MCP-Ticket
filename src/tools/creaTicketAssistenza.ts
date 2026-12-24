@@ -4,6 +4,25 @@ import { EnvConfig, ToolContext, CreaTicketAssistenzaOutput, ValidationError, MC
 const RE_EMAIL = /[\w.+-]+@[\w.-]+\.\w{2,}/;
 const RE_TELEFONO = /(?:\+39|0039)\s*[\d\s\-]{8,15}|(?<!\d)[\d\s\-]{8,15}(?!\d)/;
 
+// Il container MCP gira in UTC: l'ora va formattata esplicitamente nel fuso
+// dell'app (Europe/Rome), altrimenti in inverno i ticket risultano 1 ora
+// indietro (e 2 in estate). Formato coerente con la dashboard: 'DD/MM/YYYY, HH:MM'.
+const FORMATTATORE_ROMA = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Europe/Rome',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
+export function formattaDataOraRoma(data: Date): string {
+  const parti = FORMATTATORE_ROMA.formatToParts(data);
+  const valore = (tipo: string) => parti.find((p) => p.type === tipo)?.value ?? '00';
+  return `${valore('day')}/${valore('month')}/${valore('year')}, ${valore('hour')}:${valore('minute')}`;
+}
+
 function estraiEmail(testo: string): string | null {
   const m = testo.match(RE_EMAIL);
   return m ? m[0] : null;
@@ -122,14 +141,16 @@ export async function creaTicketAssistenza(
     const nextNum = (maxRes.rows[0]?.maxn ?? 0) + 1;
     const numero = `TICK-${String(nextNum).padStart(4, '0')}`;
 
-    // Formato data coerente con la dashboard: 'DD/MM/YYYY, HH:MM' (locale)
+    // Formato data coerente con la dashboard (ora di Roma): 'DD/MM/YYYY, HH:MM'.
+    // creato_il/aggiornato_il sono l'istante UTC autorevole per ordinamenti e
+    // calcoli lato app.
     const now = new Date();
-    const pad = (n: number) => String(n).padStart(2, '0');
-    const dataStr = `${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()}, ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+    const dataStr = formattaDataOraRoma(now);
+    const iso = now.toISOString();
 
-    const sql = `INSERT INTO tickets (id, numero, cliente, contatto, telefono, telefono_chiamante, email, modulo_software, sommario_problema, descrizione_dettagliata, priorita, stato, canale, data_creazione, data_aggiornamento)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'NUOVO', 'telefono', ?, ?)`;
-    const args = [ticketId, numero, cliente, contattoPulito, telefono, telefonoChiamante, email, modulo_software, sommario_problema, descrizione_dettagliata, priorita, dataStr, dataStr];
+    const sql = `INSERT INTO tickets (id, numero, cliente, contatto, telefono, telefono_chiamante, email, modulo_software, sommario_problema, descrizione_dettagliata, priorita, stato, canale, data_creazione, data_aggiornamento, creato_il, aggiornato_il)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'NUOVO', 'telefono', ?, ?, ?, ?)`;
+    const args: unknown[] = [ticketId, numero, cliente, contattoPulito, telefono, telefonoChiamante, email, modulo_software, sommario_problema, descrizione_dettagliata, priorita, dataStr, dataStr, iso, iso];
 
     try {
       await query(sql, args, config);
